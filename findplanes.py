@@ -11,7 +11,6 @@ from sys import platform
 import requests
 import math
 import time
-import os
 
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
@@ -21,7 +20,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 
-from displayplanes import print_image
+from displayplanes import close_display, print_image, show_status
 
 lat = 0.0
 lng = 0.0
@@ -33,7 +32,7 @@ class DisplayOptions:
     show_GA: bool
     debug: bool
 
-curr_display_option = DisplayOptions(radius=20, show_on_ground=False, show_GA=False, debug=False)
+curr_display_option = DisplayOptions(radius=20, show_on_ground=False, show_GA=False, debug=True)
 
 # Retrieve operating sys specific path
 def path_from_os():
@@ -150,7 +149,7 @@ def retreive_flights(driver):
 
     # Display error if unable to connect
     if res.status_code != 200:
-        print(f"Unable to reach OpenSky API. Status {res.status_code}")
+        show_status(f"Unable to reach OpenSky API. Status {res.status_code}")
         return
 
     # Retreive response
@@ -159,7 +158,7 @@ def retreive_flights(driver):
     # Avoid error if no planes are overhead
     states = data.get("states")
     if not states:
-        print(f"No aircraft currently overhead in a {delta_mi} mi radius")
+        show_status(f"No aircraft currently overhead in a {delta_mi} mi radius")
         return
 
     displayed_plane = False
@@ -192,7 +191,6 @@ def retreive_flights(driver):
         if (ret_code == 200):
             acft_type = driver.find_element(By.XPATH, '//*[@id="mainBody"]/div[1]/div[2]/div[4]/div[9]/div[1]/div/div[1]/div[2]/a').text.strip()
 
-            os.system("cls")
             flight_details = (
                 f"{callsign} ({acft_type})\n"
                 f"{alt_ft:.0f} ft at {spd_knts:.0f} kts\n"
@@ -204,9 +202,10 @@ def retreive_flights(driver):
 
             # Display one plane per refresh cycle
             time.sleep(5)
+            break
 
     if not displayed_plane:
-        print(f"No displayable aircraft currently overhead in a {delta_mi} mi radius")
+        show_status(f"No displayable aircraft currently overhead in a {delta_mi} mi radius")
         time.sleep(5)
 
 
@@ -263,9 +262,9 @@ if __name__ == "__main__":
 
     try: 
         while(1) :
-            os.system("cls")
             retreive_flights(driver)
-            time.sleep(30)
+            time.sleep(15)
     except KeyboardInterrupt:
         # Close driver if user ends program run
         driver.quit()
+        close_display()

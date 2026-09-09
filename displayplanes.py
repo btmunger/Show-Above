@@ -1,88 +1,168 @@
 # A project by Brian Munger
 
-from PIL import Image
+import tkinter as tk
+from pathlib import Path
+from tkinter import font as tkfont
 
-RESET = "\033[0m"
-WHITE_TEXT = "\033[37m"
+from PIL import Image, ImageTk
 
 
-def print_image(path, text="", height=45, width=None):
-    img = None
-    print()
-    try: 
-        img = Image.open(path).convert("RGBA")
-    except: 
-        img = Image.open("logos/default.png").convert("RGBA")
+BACKGROUND = "#08110b"
+PANEL = "#0c1b10"
+BORDER = "#2f7d43"
+FOREGROUND = "#9cff9c"
+ACCENT = "#ffbf5f"
+MUTED = "#5ca36b"
 
-    # Crop fully transparent padding around the logo
-    bbox = img.getbbox()
-    if bbox:
-        img = img.crop(bbox)
 
-    # Keep logos the same height while preserving each logo's aspect ratio.
-    height = max(2, int(height))
+class PlaneDisplay:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("Show Above")
+        self.root.configure(bg=BACKGROUND)
+        self.root.geometry("980x340")
+        self.root.minsize(680, 260)
 
-    # Need an even number of vertical pixels
-    if height % 2:
-        height += 1
+        self.screen = tk.Frame(
+            self.root,
+            bg=PANEL,
+            highlightbackground=BORDER,
+            highlightcolor=BORDER,
+            highlightthickness=2,
+        )
+        self.screen.pack(fill="both", expand=True, padx=22, pady=20)
+        self.screen.grid_columnconfigure(0, weight=1)
+        self.screen.grid_rowconfigure(1, weight=1)
 
-    if width is None:
+        self.header_font = tkfont.Font(family="Consolas", size=12, weight="bold")
+        self.header_label = tk.Label(
+            self.screen,
+            text="SHOW ABOVE -- LIVE AIR TRAFFIC",
+            bg=PANEL,
+            fg=ACCENT,
+            font=self.header_font,
+            anchor="w",
+            padx=14,
+            pady=8,
+        )
+        self.header_label.grid(row=0, column=0, sticky="ew")
+
+        self.container = tk.Frame(self.screen, bg=PANEL)
+        self.container.grid(row=1, column=0, sticky="nsew", padx=24, pady=(8, 18))
+        self.container.grid_columnconfigure(1, weight=1)
+        self.container.grid_rowconfigure(0, weight=1)
+
+        self.logo_frame = tk.Frame(
+            self.container,
+            bg=BACKGROUND,
+            highlightbackground=BORDER,
+            highlightcolor=BORDER,
+            highlightthickness=1,
+        )
+        self.logo_frame.grid(row=0, column=0, sticky="e", padx=(0, 34))
+
+        self.logo_label = tk.Label(self.logo_frame, bg=BACKGROUND, padx=12, pady=12)
+        self.logo_label.grid(row=0, column=0)
+
+        self.text_frame = tk.Frame(self.container, bg=PANEL)
+        self.text_frame.grid(row=0, column=1, sticky="w")
+
+        self.callsign_font = tkfont.Font(family="Consolas", size=30, weight="bold")
+        self.detail_font = tkfont.Font(family="Consolas", size=18)
+        self.status_font = tkfont.Font(family="Consolas", size=16)
+
+        self.callsign_label = tk.Label(
+            self.text_frame,
+            bg=PANEL,
+            fg=ACCENT,
+            font=self.callsign_font,
+            anchor="w",
+            justify="left",
+        )
+        self.callsign_label.pack(fill="x")
+
+        self.detail_label = tk.Label(
+            self.text_frame,
+            bg=PANEL,
+            fg=FOREGROUND,
+            font=self.detail_font,
+            anchor="w",
+            justify="left",
+        )
+        self.detail_label.pack(fill="x", pady=(10, 0))
+
+        self.status_label = tk.Label(
+            self.text_frame,
+            bg=PANEL,
+            fg=MUTED,
+            font=self.status_font,
+            anchor="w",
+            justify="left",
+        )
+        self.status_label.pack(fill="x", pady=(18, 0))
+
+        self.logo_photo = None
+
+    def update_plane(self, path, text="", logo_height=250):
+        logo = self.load_logo(path, logo_height)
+        self.logo_photo = ImageTk.PhotoImage(logo)
+        self.logo_label.configure(image=self.logo_photo, text="")
+
+        lines = text.splitlines()
+        self.callsign_label.configure(text=lines[0] if lines else "")
+        self.detail_label.configure(text="\n".join(lines[1:]))
+        self.status_label.configure(text="")
+        self.poll()
+
+    def update_status(self, message):
+        self.logo_label.configure(image="", text="")
+        self.logo_photo = None
+        self.callsign_label.configure(text=message)
+        self.detail_label.configure(text="")
+        self.status_label.configure(text="")
+        self.poll()
+
+    def load_logo(self, path, target_height):
+        logo_path = Path(path)
+        if not logo_path.exists():
+            logo_path = Path("logos/default.png")
+
+        img = Image.open(logo_path).convert("RGBA")
+        bbox = img.getbbox()
+        if bbox:
+            img = img.crop(bbox)
+
+        target_height = max(1, int(target_height))
         aspect_ratio = img.width / img.height
-        width = max(1, round(height * aspect_ratio))
+        target_width = max(1, round(target_height * aspect_ratio))
+        return img.resize((target_width, target_height))
 
-    # Reset image sizing
-    img = img.resize((width, height))
+    def poll(self):
+        self.root.update_idletasks()
+        self.root.update()
 
-    # Calculate rows number
-    rows = range(0, img.height, 2)
-    text_lines = text.splitlines()
-    text_start_row = max(0, (len(rows) - len(text_lines)) // 2)
-    
-    for row_number, y in enumerate(rows):
-        for x in range(img.width):
-            top = img.getpixel((x, y))
-            bottom = img.getpixel((x, y + 1))
+    def close(self):
+        self.root.destroy()
 
-            top_visible = top[3] > 128
-            bottom_visible = bottom[3] > 128
 
-            # Both transparent: print nothing
-            if not top_visible and not bottom_visible:
-                print(RESET + " ", end="")
+display = None
 
-            # Both visible: use foreground + background
-            elif top_visible and bottom_visible:
-                print(
-                    f"\033[38;2;{top[0]};{top[1]};{top[2]}m"
-                    f"\033[48;2;{bottom[0]};{bottom[1]};{bottom[2]}m"
-                    "▀",
-                    end=""
-                )
 
-            # Only top visible
-            elif top_visible:
-                print(
-                    RESET +
-                    f"\033[38;2;{top[0]};{top[1]};{top[2]}m"
-                    "▀",
-                    end=""
-                )
+def get_display():
+    global display
+    if display is None:
+        display = PlaneDisplay()
+    return display
 
-            # Only bottom visible
-            else:
-                print(
-                    RESET +
-                    f"\033[38;2;{bottom[0]};{bottom[1]};{bottom[2]}m"
-                    "▄",
-                    end=""
-                )
 
-        if text_start_row <= row_number < text_start_row + len(text_lines):
-            print(
-                f"{RESET}{WHITE_TEXT}  {text_lines[row_number - text_start_row]}{RESET}",
-                end=""
-            )
+def print_image(path, text="", height=210, width=None):
+    get_display().update_plane(path, text=text, logo_height=height)
 
-        print(RESET)
 
-    print(RESET)
+def show_status(message):
+    get_display().update_status(message)
+
+
+def close_display():
+    if display is not None:
+        display.close()

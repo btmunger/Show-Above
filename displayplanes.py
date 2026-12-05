@@ -112,7 +112,6 @@ class PlaneDisplay:
         self.callsign_label.configure(text=lines[0] if lines else "")
         self.detail_label.configure(text="\n".join(lines[1:]))
         self.status_label.configure(text="")
-        self.poll()
 
     def update_status(self, message):
         self.logo_label.configure(image="", text="")
@@ -120,12 +119,11 @@ class PlaneDisplay:
         self.callsign_label.configure(text=message)
         self.detail_label.configure(text="")
         self.status_label.configure(text="")
-        self.poll()
 
     def load_logo(self, path, target_height):
-        logo_path = Path(path)
+        logo_path = Path(__file__).resolve().parent / path
         if not logo_path.exists():
-            logo_path = Path("logos/default.png")
+            logo_path = Path(__file__).resolve().parent / "logos/default.png"
 
         img = Image.open(logo_path).convert("RGBA")
         bbox = img.getbbox()
